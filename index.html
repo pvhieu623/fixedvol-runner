@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FixedVol">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>FixedVol Runner</title>
+<style>
+:root{--bg:#0d1514;--panel:#152120;--ink:#e6eeec;--muted:#8da09d;--line:#263735;--accent:#3fc1b0;--good:#5fd47f;--bad:#ff7a70;--warn:#f0b24a;
+  --mono:ui-monospace,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 var(--sans);padding-top:env(safe-area-inset-top)}
+.wrap{max-width:900px;margin:0 auto;padding:14px 14px calc(40px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+h1{margin:0;font-size:20px}h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.sub{color:var(--muted);font-size:13px}
+.chip{font:600 12px var(--sans);padding:3px 10px;border-radius:99px;border:1px solid var(--line);color:var(--muted)}
+.chip.ok{color:var(--good);border-color:var(--good)}.chip.no{color:var(--bad);border-color:var(--bad)}.chip.wn{color:var(--warn);border-color:var(--warn)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px}
+.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:10px 6px;font:600 14px var(--sans);cursor:pointer;border-radius:0}
+.tabs button[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--accent)}
+.page{display:none;flex-direction:column;gap:12px}.page.on{display:flex}
+.btns{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+button{font:600 14px var(--sans);border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);padding:11px 8px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.go{background:#1b5a37;border-color:#2b8a55}button.no{background:#5a1f1b;border-color:#8a3a33}button.t{color:var(--accent)}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}
+.tile small{display:block;color:var(--muted);font-size:12px}.tile b{font:600 18px var(--mono);font-variant-numeric:tabular-nums}
+.up{color:var(--good)}.dn{color:var(--bad)}
+#chart{height:260px;width:100%}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font:13px var(--mono);font-variant-numeric:tabular-nums}
+th,td{padding:6px 8px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}th{color:var(--muted);font:600 11px var(--sans)}
+.empty{color:var(--muted);font-size:13px}
+#log{font:12px var(--mono);max-height:220px;overflow:auto;color:var(--muted)}#log div{padding:2px 0;border-bottom:1px dashed var(--line)}
+.banner{border-left:4px solid var(--warn);background:var(--panel);padding:10px 12px;border-radius:0 8px 8px 0;font-size:14px}.banner.bad{border-color:var(--bad)}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted)}
+label.ck{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--ink)}
+input,select,textarea{font:15px var(--mono);padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);width:100%}
+input[type=checkbox]{width:20px;height:20px}
+textarea{font-size:13px;min-height:200px;resize:vertical}
+.note{color:var(--muted);font-size:13px;margin:0}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>FixedVol Runner</h1><div class="sub" id="meta">Đang khởi động...</div></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="chip" id="cConn">Chưa nối</span><span class="chip" id="cBot">Bot dừng</span><span class="chip" id="cWake">Màn hình</span></div>
+  </header>
+  <div id="banner"></div>
+  <div class="tabs" role="tablist">
+    <button role="tab" id="tb0" aria-selected="true">Điều khiển</button>
+    <button role="tab" id="tb1" aria-selected="false">Logic</button>
+    <button role="tab" id="tb2" aria-selected="false">Cài đặt</button>
+  </div>
+
+  <section class="page on" id="pg0">
+    <div class="btns">
+      <button class="go" id="bStart" type="button">Start</button>
+      <button class="no" id="bStop" type="button">Stop</button>
+      <button class="t" id="bTest" type="button">Test kết nối</button>
+      <button id="bClose" type="button">Đóng hết lệnh</button>
+    </div>
+    <div class="panel tiles" id="acc"></div>
+    <div class="panel"><div id="chart" aria-label="Biểu đồ nến"></div></div>
+    <div class="panel"><h2>Vị thế đang mở</h2><div class="scroll" id="pos"></div></div>
+    <div class="panel"><h2>Lệnh đã đóng (24 giờ)</h2><div class="scroll" id="hist"></div></div>
+    <div class="panel"><h2>Nhật ký</h2><div id="log"></div></div>
+  </section>
+
+  <section class="page" id="pg1">
+    <div class="panel">
+      <h2>Logic vào lệnh</h2>
+      <div class="grid">
+        <label>Mẫu có sẵn
+          <select id="tpl"><option value="none">Không có (không vào lệnh)</option><option value="ma">Cắt nhau đường trung bình</option><option value="brk">Phá đỉnh/đáy N nến</option><option value="rsi">RSI quá mua/quá bán</option><option value="custom">Logic của tôi</option></select>
+        </label>
+      </div>
+      <label style="margin-top:10px">Mã logic (JavaScript). Hàm signal(bars, p) chạy mỗi khi nến đóng và trả về "buy", "sell" hoặc null
+        <textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off"></textarea></label>
+      <label style="margin-top:10px">Tham số p (JSON)
+        <textarea id="params" spellcheck="false" style="min-height:60px" autocapitalize="off" autocorrect="off"></textarea></label>
+      <div class="btns" style="margin-top:10px">
+        <button class="go" id="bSave" type="button">Lưu và kiểm tra</button>
+        <button class="t" id="bDry" type="button">Thử trên nến hiện có</button>
+      </div>
+      <p class="note" id="codeMsg" style="margin-top:8px"></p>
+      <p class="note" style="margin-top:8px">bars là các nến ĐÃ ĐÓNG, cũ nhất ở đầu. Mỗi nến có time (giây), open, high, low, close. SL, TP, lot và giới hạn rủi ro do app xử lý. Mã chạy ngay trên máy bạn: chỉ dán mã bạn hiểu.</p>
+    </div>
+  </section>
+
+  <section class="page" id="pg2">
+    <div class="panel">
+      <h2>Kết nối</h2>
+      <div class="grid">
+        <label>Chế độ<select data-k="mode"><option value="mock">Giả lập (không cần MetaApi)</option><option value="metaapi">MetaApi (tài khoản thật/demo)</option></select></label>
+        <label>MetaApi token<input data-k="token" type="password" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+        <label>Account ID<input data-k="accountId" autocomplete="off" autocapitalize="off" autocorrect="off"></label>
+        <label>Region<select data-k="region"><option>new-york</option><option>london</option><option>singapore</option></select></label>
+        <label>Symbol<input data-k="symbol" autocapitalize="off" autocorrect="off"></label>
+        <label>Khung nến<select data-k="tf"><option value="1m">1 phút</option><option value="5m">5 phút</option><option value="15m">15 phút</option></select></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>Rủi ro</h2>
+      <div class="grid">
+        <label>Rủi ro mỗi lệnh (% số dư)<input data-k="risk_pct" type="number" step="any" inputmode="decimal"></label>
+        <label>Lot cố định (để trống = tính theo %)<input data-k="fixed_lot" type="number" step="any" inputmode="decimal"></label>
+        <label>SL (điểm giá)<input data-k="sl" type="number" step="any" inputmode="decimal"></label>
+        <label>TP (điểm giá)<input data-k="tp" type="number" step="any" inputmode="decimal"></label>
+        <label>Số lệnh mở tối đa<input data-k="max_pos" type="number" step="1" inputmode="numeric"></label>
+        <label>Dừng khi lỗ 24 giờ (% số dư)<input data-k="daily_loss_pct" type="number" step="any" inputmode="decimal"></label>
+        <label>Spread tối đa (điểm giá, trống = không giới hạn)<input data-k="max_spread" type="number" step="any" inputmode="decimal"></label>
+        <label>USD mỗi điểm giá mỗi lot (trống = lấy từ API)<input data-k="usd_pt" type="number" step="any" inputmode="decimal"></label>
+        <label>Số nến tối thiểu trước khi có tín hiệu<input data-k="min_bars" type="number" step="1" inputmode="numeric"></label>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>An toàn</h2>
+      <label class="ck"><input data-k="allowLive" type="checkbox"> Cho phép chạy trên tài khoản REAL</label>
+      <label class="ck" style="margin-top:8px"><input data-k="autoResume" type="checkbox"> Tự bật lại bot sau khi trang tải lại</label>
+      <div class="btns" style="margin-top:12px"><button class="no" id="bWipe" type="button">Xóa dữ liệu đã lưu trên máy</button></div>
+      <p class="note" style="margin-top:8px">Token và cấu hình lưu trong bộ nhớ trình duyệt của iPhone này. Dùng tài khoản demo trước.</p>
+    </div>
+  </section>
+</div>
+
+<script>
+(function(){
+"use strict";
+var $=function(i){return document.getElementById(i)};
+var LS={get:function(k,d){try{var v=localStorage.getItem(k);return v===null?d:JSON.parse(v)}catch(e){return d}},
+        set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},
+        del:function(k){try{localStorage.removeItem(k)}catch(e){}}};
+var DEF={mode:"mock",token:"",accountId:"",region:"new-york",symbol:"FixedVol80",tf:"1m",risk_pct:0.5,fixed_lot:"",sl:5,tp:10,
+  max_pos:1,daily_loss_pct:3,max_spread:"",usd_pt:"",min_bars:50,allowLive:false,autoResume:false};
+var cfg=Object.assign({},DEF,LS.get("fvr_cfg",{}));
+var TFS={"1m":60,"5m":300,"15m":900};
+function tfSec(){return TFS[cfg.tf]||60}
+function num(v){var x=parseFloat(v);return isFinite(x)?x:NaN}
+function f(x,d){return typeof x==="number"&&isFinite(x)?x.toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d}):"—"}
+function cls(x){return x>0?"up":x<0?"dn":""}
+function esc(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+
+/* ---------- nhật ký ---------- */
+var logs=[];
+function log(m){logs.unshift({t:new Date().toLocaleTimeString("en-GB"),m:m});if(logs.length>150)logs.pop();renderLog();}
+function renderLog(){$("log").innerHTML=logs.slice(0,60).map(function(l){return "<div>"+l.t+"  "+esc(l.m)+"</div>"}).join("")||"<div>Chưa có nhật ký.</div>";}
+
+/* ---------- MetaApi (REST, theo tài liệu metaapi.cloud) ---------- */
+function MetaApiBroker(){
+  var base="https://mt-client-api-v1."+cfg.region+".agiliumtrade.ai/users/current/accounts/"+encodeURIComponent(cfg.accountId);
+  var md="https://mt-market-data-client-api-v1."+cfg.region+".agiliumtrade.ai/users/current/accounts/"+encodeURIComponent(cfg.accountId);
+  var sym=encodeURIComponent(cfg.symbol);
+  function req(url,opt){
+    opt=opt||{};var h={"auth-token":cfg.token,"Accept":"application/json"};
+    if(opt.body)h["Content-Type"]="application/json";
+    return fetch(url,{method:opt.method||"GET",headers:h,body:opt.body}).then(function(r){
+      return r.text().then(function(t){var b=null;try{b=t?JSON.parse(t):null}catch(e){}
+        if(!r.ok)throw new Error("HTTP "+r.status+(b&&b.message?" "+b.message:""));return b;});});
+  }
+  this.price=function(){return req(base+"/symbols/"+sym+"/current-price").then(function(r){
+    var t=r.time?Math.floor(Date.parse(r.time)/1000):NaN;
+    return {bid:r.bid,ask:r.ask,t:isFinite(t)?t:null,lossTickValue:r.lossTickValue};});};
+  this.account=function(){return req(base+"/account-information");};
+  this.spec=function(){return req(base+"/symbols/"+sym+"/specification");};
+  this.positions=function(){return req(base+"/positions").then(function(a){
+    return (a||[]).filter(function(p){return p.symbol===cfg.symbol}).map(function(p){
+      return {id:String(p.id),side:/BUY/.test(p.type)?"buy":"sell",volume:p.volume,open:p.openPrice,sl:p.stopLoss,tp:p.takeProfit,now:p.currentPrice,profit:p.profit};});});};
+  this.deals=function(fromMs,toMs){
+    return req(base+"/history-deals/time/"+new Date(fromMs).toISOString()+"/"+new Date(toMs).toISOString()).then(function(r){
+      var a=Array.isArray(r)?r:((r&&r.deals)||[]);
+      return a.filter(function(d){return d.symbol===cfg.symbol&&(!d.entryType||/OUT/.test(d.entryType))}).map(function(d){
+        return {time:Date.parse(d.time),side:/BUY/.test(d.type)?"sell":"buy",volume:d.volume,price:d.price,net:(d.profit||0)+(d.commission||0)+(d.swap||0)};});});};
+  this.candles=function(tf,limit){
+    return req(md+"/historical-market-data/symbols/"+sym+"/timeframes/"+tf+"/candles?limit="+limit).then(function(a){
+      return (a||[]).map(function(c){return {time:Math.floor(Date.parse(c.time)/1000),open:c.open,high:c.high,low:c.low,close:c.close}})
+        .sort(function(x,y){return x.time-y.time});});};
+  this.trade=function(body){return req(base+"/trade",{method:"POST",body:JSON.stringify(body)});};
+}
+
+/* ---------- Giả lập (không phải giá Vantage) ---------- */
+var MOCK={init:false};
+function gauss(){var u=0,v=Math.random();while(!u)u=Math.random();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+function mockClose(ps,price){var m=MOCK,pr=(ps.side==="buy"?1:-1)*(price-ps.open)*ps.volume;m.balance+=pr;
+  m.deals.push({time:Date.now(),side:ps.side,volume:ps.volume,price:price,net:Math.round(pr*100)/100});delete m.pos[ps.id];}
+function mockStep(){var m=MOCK;m.sim++;m.price*=Math.exp(m.K*gauss()-0.5*m.K*m.K);var p=m.price,bid=p-0.25,ask=p+0.25,t0=m.sim-m.sim%60;
+  var c=m.bars[m.bars.length-1];if(!c||c.time!==t0){c={time:t0,open:bid,high:bid,low:bid,close:bid};m.bars.push(c);if(m.bars.length>900)m.bars.shift();}
+  c.high=Math.max(c.high,bid);c.low=Math.min(c.low,bid);c.close=bid;
+  Object.keys(m.pos).forEach(function(k){var s=m.pos[k];
+    if(s.side==="buy"){if(s.sl&&bid<=s.sl)mockClose(s,s.sl);else if(s.tp&&bid>=s.tp)mockClose(s,s.tp);}
+    else{if(s.sl&&ask>=s.sl)mockClose(s,s.sl);else if(s.tp&&ask<=s.tp)mockClose(s,s.tp);}});}
+function mockAdv(){var m=MOCK;if(!m.init){m.init=true;m.K=0.8/Math.sqrt(365*86400);m.price=1000;m.sim=Math.floor(Date.now()/1000)-12000;m.real=Date.now();
+  m.bars=[];m.pos={};m.deals=[];m.id=1000;m.balance=1000;for(var i=0;i<12000;i++)mockStep();m.real=Date.now();return;}
+  var n=Math.min(Math.floor((Date.now()-m.real)/1000*30),600);if(n>0){m.real=Date.now();for(var i=0;i<n;i++)mockStep();}}
+function MockBroker(){
+  function pnl(s){var m=MOCK,cur=s.side==="buy"?m.price-0.25:m.price+0.25;return (s.side==="buy"?1:-1)*(cur-s.open)*s.volume}
+  this.price=function(){mockAdv();var p=MOCK.price;return Promise.resolve({bid:+(p-0.25).toFixed(2),ask:+(p+0.25).toFixed(2),t:MOCK.sim,lossTickValue:0.01});};
+  this.account=function(){mockAdv();var fl=0;Object.keys(MOCK.pos).forEach(function(k){fl+=pnl(MOCK.pos[k])});
+    return Promise.resolve({balance:MOCK.balance,equity:MOCK.balance+fl,currency:"USD",login:"mock",type:"ACCOUNT_TRADE_MODE_DEMO"});};
+  this.spec=function(){return Promise.resolve({tickSize:0.01,minVolume:0.01,maxVolume:100,volumeStep:0.01,digits:2,contractSize:1});};
+  this.positions=function(){mockAdv();return Promise.resolve(Object.keys(MOCK.pos).map(function(k){var s=MOCK.pos[k];
+    return {id:s.id,side:s.side,volume:s.volume,open:s.open,sl:s.sl,tp:s.tp,now:+(MOCK.price+(s.side==="buy"?-0.25:0.25)).toFixed(2),profit:Math.round(pnl(s)*100)/100};}));};
+  this.deals=function(){return Promise.resolve(MOCK.deals.slice());};
+  this.candles=function(tf,limit){mockAdv();var sec=TFS[tf]||60,out=[],cur=null;
+    MOCK.bars.forEach(function(b){var t=Math.floor(b.time/sec)*sec;if(cur&&cur.time===t){cur.high=Math.max(cur.high,b.high);cur.low=Math.min(cur.low,b.low);cur.close=b.close;}
+      else{cur={time:t,open:b.open,high:b.high,low:b.low,close:b.close};out.push(cur);}});
+    return Promise.resolve(out.slice(-limit));};
+  this.trade=function(b){mockAdv();var m=MOCK;
+    if(b.actionType==="POSITION_CLOSE_ID"){var s=m.pos[b.positionId];if(!s)return Promise.resolve({numericCode:10013,stringCode:"TRADE_RETCODE_INVALID",message:"no position"});
+      mockClose(s,s.side==="buy"?m.price-0.25:m.price+0.25);return Promise.resolve({numericCode:10009,stringCode:"TRADE_RETCODE_DONE",message:"ok"});}
+    var buy=b.actionType==="ORDER_TYPE_BUY";m.id++;var id=String(m.id);
+    m.pos[id]={id:id,side:buy?"buy":"sell",volume:b.volume,open:+(m.price+(buy?0.25:-0.25)).toFixed(2),sl:b.stopLoss,tp:b.takeProfit};
+    return Promise.resolve({numericCode:10009,stringCode:"TRADE_RETCODE_DONE",message:"ok",orderId:id});};
+}
+
+/* ---------- trạng thái ---------- */
+var B=null,armed=false,connected=false,halted=null,spec=null,acct=null,price=null,positions=[],deals=[],bars=[];
+var busy=false,lastTry=0,lastPos=0,lastAcct=0,lastDeals=0,lastTickAt=Date.now(),errCount=0,warnedBars=false,wake=null,liveNoted=false;
+var strategyFn=null;
+
+function makeBroker(){return cfg.mode==="mock"?new MockBroker():new MetaApiBroker();}
+function barsKey(){return "fvr_bars_"+cfg.mode+"_"+cfg.symbol+"_"+cfg.tf;}
+
+/* ---------- logic ---------- */
+var TPL={
+none:"function signal(bars, p) {\n  return null;\n}",
+ma:"function signal(bars, p) {\n  var n1 = p.fast || 10, n2 = p.slow || 30;\n  if (bars.length < n2 + 2) return null;\n  function sma(k, off) {\n    var s = 0;\n    for (var i = 0; i < k; i++) s += bars[bars.length - 1 - off - i].close;\n    return s / k;\n  }\n  var f0 = sma(n1, 0), s0 = sma(n2, 0), f1 = sma(n1, 1), s1 = sma(n2, 1);\n  if (f1 <= s1 && f0 > s0) return \"buy\";\n  if (f1 >= s1 && f0 < s0) return \"sell\";\n  return null;\n}",
+brk:"function signal(bars, p) {\n  var n = p.n || 20;\n  if (bars.length < n + 1) return null;\n  var last = bars[bars.length - 1];\n  var prev = bars.slice(-n - 1, -1);\n  var hi = Math.max.apply(null, prev.map(function (b) { return b.high; }));\n  var lo = Math.min.apply(null, prev.map(function (b) { return b.low; }));\n  if (last.close > hi) return \"buy\";\n  if (last.close < lo) return \"sell\";\n  return null;\n}",
+rsi:"function signal(bars, p) {\n  var n = p.n || 14;\n  if (bars.length < n + 2) return null;\n  var g = 0, l = 0;\n  for (var i = bars.length - n; i < bars.length; i++) {\n    var d = bars[i].close - bars[i - 1].close;\n    if (d > 0) g += d; else l -= d;\n  }\n  var r = l === 0 ? 100 : 100 - 100 / (1 + g / l);\n  if (r < (p.lo || 30)) return \"buy\";\n  if (r > (p.hi || 70)) return \"sell\";\n  return null;\n}"};
+var TPLP={none:"{}",ma:'{"fast":10,"slow":30}',brk:'{"n":20}',rsi:'{"n":14,"lo":30,"hi":70}'};
+function compile(src){var fn=(new Function('"use strict";'+src+'\n;return typeof signal==="function"?signal:null;'))();if(!fn)throw new Error("Thiếu hàm signal(bars, p)");return fn;}
+function getParams(){var t=$("params").value.trim();return t?JSON.parse(t):{};}
+function saveLogic(){
+  try{var p=getParams();strategyFn=compile($("code").value);LS.set("fvr_code",$("code").value);LS.set("fvr_params",$("params").value);LS.set("fvr_tpl",$("tpl").value);
+    $("codeMsg").textContent="Đã lưu. Cú pháp hợp lệ.";return true;}
+  catch(e){strategyFn=null;$("codeMsg").textContent="Lỗi: "+e.message;return false;}}
+function dryRun(){
+  if(!saveLogic())return;var p=getParams(),min=Math.max(2,num(cfg.min_bars)||50),cnt={buy:0,sell:0},last=[];
+  if(bars.length<min+2){$("codeMsg").textContent="Chưa đủ nến ("+bars.length+"/"+(min+2)+"). Chờ thêm hoặc dùng chế độ giả lập.";return;}
+  for(var i=min;i<=bars.length-1;i++){var s=null;try{s=strategyFn(bars.slice(0,i),p)}catch(e){$("codeMsg").textContent="Lỗi khi chạy: "+e.message;return;}
+    if(s==="buy"||s==="sell"){cnt[s]++;last.push(new Date(bars[i-1].time*1000).toISOString().slice(11,16)+" "+s);}}
+  $("codeMsg").textContent="Trên "+(bars.length-1-min+1)+" nến: "+cnt.buy+" tín hiệu mua, "+cnt.sell+" bán."+(last.length?" Gần nhất: "+last.slice(-4).join(", ")+".":"");
+}
+
+/* ---------- nến ---------- */
+function feed(t,bid){
+  var b=Math.floor(t/tfSec())*tfSec(),last=bars[bars.length-1];
+  if(last&&last.time===b){last.high=Math.max(last.high,bid);last.low=Math.min(last.low,bid);last.close=bid;return false;}
+  if(last&&b<last.time)return false;
+  bars.push({time:b,open:bid,high:bid,low:bid,close:bid});if(bars.length>400)bars.shift();return !!last;}
+function persistBars(){LS.set(barsKey(),{saved:Date.now(),bars:bars.slice(-300)});}
+function seedBars(){
+  return B.candles(cfg.tf,300).then(function(a){if(a&&a.length){bars=a;log("Đã nạp "+a.length+" nến lịch sử.");}else throw new Error("rỗng");})
+  .catch(function(e){
+    log("Không lấy được nến lịch sử ("+e.message+"). App sẽ tự gom nến từ giá, cần khoảng "+Math.ceil(cfg.min_bars*tfSec()/60)+" phút trước khi có tín hiệu.");
+    var s=LS.get(barsKey(),null);
+    if(s&&s.bars&&Date.now()-s.saved<tfSec()*3000){bars=s.bars;log("Khôi phục "+bars.length+" nến đã lưu.");}else bars=[];});}
+
+/* ---------- tính lot ---------- */
+function lotsFor(quiet){
+  if(!spec||!acct||!price)return null;
+  var sl=num(cfg.sl),v,src="";
+  if(!(sl>0))return null;
+  if(num(cfg.fixed_lot)>0){v=num(cfg.fixed_lot);src="lot cố định";}
+  else{var pp=null;
+    if(num(cfg.usd_pt)>0){pp=num(cfg.usd_pt);src="nhập tay";}
+    else if(price.lossTickValue&&spec.tickSize){pp=price.lossTickValue/spec.tickSize;src="tick value từ API";}
+    else if(spec.contractSize){pp=spec.contractSize;src="contract size (giả định tiền quote = tiền tài khoản)";}
+    if(!pp){if(!quiet)log("Không xác định được USD mỗi điểm giá. Nhập tay trong Cài đặt.");return null;}
+    v=acct.balance*num(cfg.risk_pct)/100/(sl*pp);}
+  var step=spec.volumeStep||0.01;v=Math.floor(v/step+1e-9)*step;
+  var min=spec.minVolume||step;
+  if(v<min-1e-12){if(!quiet)log("Lot tính được ("+f(v,4)+") nhỏ hơn lot tối thiểu "+min+". Bỏ qua để không vượt rủi ro.");return null;}
+  if(spec.maxVolume)v=Math.min(v,spec.maxVolume);
+  return {vol:+v.toFixed(Math.max(0,Math.round(-Math.log10(step)))),src:src};}
+
+/* ---------- vào/ra lệnh ---------- */
+function okCode(r){return r&&[10008,10009,10010].indexOf(r.numericCode)>=0;}
+function openTrade(side){
+  var lot=lotsFor(false);if(!lot)return Promise.resolve();
+  var sp=price.ask-price.bid,ms=num(cfg.max_spread);
+  if(ms>0&&sp>ms){log("Spread "+f(sp,3)+" vượt giới hạn "+ms+", bỏ qua tín hiệu.");return Promise.resolve();}
+  var buy=side==="buy",px=buy?price.ask:price.bid,d=(spec.digits!=null?spec.digits:2),sl=num(cfg.sl),tp=num(cfg.tp);
+  var body={actionType:buy?"ORDER_TYPE_BUY":"ORDER_TYPE_SELL",symbol:cfg.symbol,volume:lot.vol,
+    stopLoss:+(buy?px-sl:px+sl).toFixed(d),takeProfit:+(buy?px+tp:px-tp).toFixed(d)};
+  return B.trade(body).then(function(r){
+    if(okCode(r))log("Đã vào lệnh "+side.toUpperCase()+" "+lot.vol+" lot @ "+px+" SL "+body.stopLoss+" TP "+body.takeProfit+" (lot theo "+lot.src+")");
+    else log("Vào lệnh "+side+" thất bại: "+(r&&r.stringCode)+" "+(r&&r.message));
+    lastPos=0;});}
+function closeAll(){
+  if(!connected)return Promise.resolve();
+  return B.positions().then(function(ps){var n=0;
+    return ps.reduce(function(p,x){return p.then(function(){return B.trade({actionType:"POSITION_CLOSE_ID",positionId:x.id}).then(function(r){if(okCode(r))n++;else log("Đóng "+x.id+" thất bại: "+(r&&r.stringCode)+" "+(r&&r.message));});});},Promise.resolve())
+      .then(function(){log("Đã đóng "+n+" lệnh.");lastPos=0;});});}
+
+function pnl24(){var cut=Date.now()-86400000,s=0;deals.forEach(function(d){if(d.time>=cut)s+=d.net});return Math.round(s*100)/100;}
+function floating(){var s=0;positions.forEach(function(p){s+=p.profit||0});return Math.round(s*100)/100;}
+function dayCheck(){
+  if(!armed||!acct)return;var lim=acct.balance*num(cfg.daily_loss_pct)/100,t=pnl24()+floating();
+  if(num(cfg.daily_loss_pct)>0&&t<=-lim){armed=false;LS.set("fvr_armed",false);halted="Lỗ 24 giờ "+f(t,2)+" chạm giới hạn "+f(lim,2)+". Bot đã dừng, vị thế đang mở giữ nguyên.";log(halted);}}
+function liveBlocked(){var t=String((acct&&acct.type)||"");
+  if(!t&&!liveNoted){liveNoted=true;log("Không xác định được tài khoản demo hay real. Hãy tự kiểm tra trước khi Start.");}
+  return /REAL/i.test(t)&&!cfg.allowLive;}
+
+function onNewBar(closed){
+  if(!armed)return Promise.resolve();
+  if(closed.length<num(cfg.min_bars)){if(!warnedBars){warnedBars=true;log("Đang thu thập nến: "+closed.length+"/"+cfg.min_bars+". Chưa vào lệnh.");}return Promise.resolve();}
+  dayCheck();if(!armed)return Promise.resolve();
+  var sig=null;try{sig=strategyFn(closed,getParams())}catch(e){log("Lỗi trong logic: "+e.message);return Promise.resolve();}
+  if(sig!=="buy"&&sig!=="sell")return Promise.resolve();
+  if(positions.length>=num(cfg.max_pos)){log("Tín hiệu "+sig+" bị bỏ qua: đã đủ "+cfg.max_pos+" lệnh mở.");return Promise.resolve();}
+  return openTrade(sig);}
+
+/* ---------- vòng lặp ---------- */
+function connect(){
+  B=makeBroker();log(cfg.mode==="mock"?"Chế độ GIẢ LẬP: giá và lệnh đều là giả.":"Đang kết nối MetaApi...");
+  return Promise.all([B.spec(),B.price(),B.account(),B.positions()]).then(function(r){
+    spec=r[0];price=r[1];acct=r[2];positions=r[3];connected=true;errCount=0;lastTickAt=Date.now();
+    log("Đã kết nối. Symbol "+cfg.symbol+(acct.login?", tài khoản "+acct.login:"")+".");return seedBars();}).then(function(){return loadDeals();});}
+function loadDeals(){return B.deals(Date.now()-3*86400000,Date.now()+86400000).then(function(d){deals=d;lastDeals=Date.now();}).catch(function(e){log("Không đọc được lịch sử lệnh: "+e.message);});}
+
+function tick(){
+  if(busy)return;busy=true;
+  var p;
+  if(!connected){
+    if(Date.now()-lastTry>15000){lastTry=Date.now();p=connect().catch(function(e){connected=false;log("Lỗi kết nối: "+e.message);});}
+    else p=Promise.resolve();
+  }else{
+    var now=Date.now(),gap=now-lastTickAt;lastTickAt=now;
+    if(gap>20000&&armed)log("Trang bị tạm dừng "+Math.round(gap/1000)+" giây (app ở nền hoặc màn hình khóa). Lệnh đang mở vẫn có SL/TP trên máy chủ sàn.");
+    p=B.price().then(function(pr){
+      price=pr;var closedNow=feed(pr.t||Math.floor(now/1000),pr.bid);errCount=0;
+      var jobs=[];
+      if(now-lastPos>6000){lastPos=now;jobs.push(B.positions().then(function(x){positions=x}));}
+      if(now-lastAcct>10000){lastAcct=now;jobs.push(B.account().then(function(x){acct=x}));}
+      if(now-lastDeals>30000){lastDeals=now;jobs.push(loadDeals());}
+      return Promise.all(jobs).then(function(){
+        if(closedNow){persistBars();return onNewBar(bars.slice(0,-1));}}).then(dayCheck);
+    }).catch(function(e){errCount++;log("Lỗi: "+e.message);if(errCount>=3){connected=false;log("Mất kết nối, sẽ thử lại sau 15 giây.");}});
+  }
+  p.then(function(){busy=false;render();});
+}
+
+/* ---------- giữ màn hình sáng ---------- */
+function getWake(){
+  if(!navigator.wakeLock)return Promise.resolve(false);
+  return navigator.wakeLock.request("screen").then(function(w){wake=w;w.addEventListener("release",function(){wake=null;});return true;}).catch(function(){return false;});}
+document.addEventListener("visibilitychange",function(){if(!document.hidden&&armed&&!wake)getWake();});
+
+/* ---------- hành động ---------- */
+function start(){
+  if(!connected){log("Chưa kết nối, không thể Start.");return;}
+  if(liveBlocked()){log("Tài khoản REAL bị chặn. Bật \"Cho phép chạy trên tài khoản REAL\" trong Cài đặt nếu bạn chắc chắn.");return;}
+  if(!saveLogic()){log("Logic có lỗi, sửa ở tab Logic trước khi Start.");return;}
+  armed=true;halted=null;warnedBars=false;LS.set("fvr_armed",true);
+  getWake().then(function(ok){log("Bot BẬT: vào lệnh theo logic ở nến đóng tiếp theo."+(ok?" Đang giữ màn hình sáng.":" Không giữ được màn hình sáng: hãy đặt Tự khóa = Không bao giờ."));render();});}
+function stop(){armed=false;LS.set("fvr_armed",false);if(wake){try{wake.release()}catch(e){}}log("Bot TẮT: không vào lệnh mới. Vị thế đang mở giữ nguyên.");render();}
+function testConn(){
+  var b=makeBroker(),steps=[["Giá",function(){return b.price()}],["Tài khoản",function(){return b.account()}],["Thông số symbol",function(){return b.spec()}],
+    ["Vị thế",function(){return b.positions()}],["Nến lịch sử",function(){return b.candles(cfg.tf,5)}],["Lịch sử lệnh",function(){return b.deals(Date.now()-86400000,Date.now())}]];
+  log("Kiểm tra kết nối...");
+  return steps.reduce(function(p,s){return p.then(function(){return s[1]().then(function(){log("OK  "+s[0])},function(e){log("LỖI "+s[0]+": "+e.message)});});},Promise.resolve())
+    .then(function(){if(!connected){lastTry=0;}});}
+
+/* ---------- giao diện ---------- */
+var chart=null,series=null,lines=[],chartN=0,chartLast=0;
+function initChart(){
+  if(!window.LightweightCharts){$("chart").innerHTML='<div class="empty" style="padding:20px">Không tải được thư viện biểu đồ (cần Internet). Các phần còn lại vẫn chạy.</div>';return;}
+  chart=LightweightCharts.createChart($("chart"),{autoSize:true,layout:{background:{type:"solid",color:"#152120"},textColor:"#8da09d"},
+    grid:{vertLines:{color:"#26373588"},horzLines:{color:"#26373588"}},rightPriceScale:{borderColor:"#263735"},timeScale:{borderColor:"#263735",timeVisible:true}});
+  series=chart.addCandlestickSeries({upColor:"#5fd47f",downColor:"#ff7a70",borderUpColor:"#5fd47f",borderDownColor:"#ff7a70",wickUpColor:"#5fd47f",wickDownColor:"#ff7a70"});}
+function drawChart(){
+  if(!series||!bars.length)return;
+  var key=bars.length+"|"+bars[0].time;
+  if(chartN!==key){series.setData(bars);chart.timeScale().fitContent();chartN=key;}else series.update(bars[bars.length-1]);
+  lines.forEach(function(l){series.removePriceLine(l)});lines=[];
+  positions.forEach(function(p){[["Vào",p.open,"#e6eeec"],["SL",p.sl,"#ff7a70"],["TP",p.tp,"#5fd47f"]].forEach(function(a){
+    if(a[1])lines.push(series.createPriceLine({price:a[1],color:a[2],lineWidth:1,lineStyle:2,axisLabelVisible:true,title:a[0]}));});});}
+function tile(l,v,c){return '<div class="tile"><small>'+l+'</small><b class="'+(c||"")+'">'+v+'</b></div>';}
+function render(){
+  $("meta").textContent=cfg.symbol+" · "+cfg.tf+" · "+(cfg.mode==="mock"?"GIẢ LẬP":"MetaApi "+cfg.region)+(acct&&acct.login?" · "+acct.login:"");
+  var c=$("cConn");c.textContent=connected?"Đã nối":"Chưa nối";c.className="chip "+(connected?"ok":"no");
+  var b=$("cBot");b.textContent=armed?"Bot chạy":"Bot dừng";b.className="chip "+(armed?"ok":"no");
+  var w=$("cWake");w.textContent=wake?"Giữ sáng":"Màn hình";w.className="chip "+(wake?"ok":(armed?"wn":""));
+  var msg=[];
+  if(acct&&liveBlocked())msg.push('<div class="banner bad">Tài khoản REAL bị chặn. Bật tùy chọn trong Cài đặt nếu bạn chắc chắn muốn chạy tiền thật.</div>');
+  if(halted)msg.push('<div class="banner">'+esc(halted)+'</div>');
+  if(armed&&document.hidden)msg.push('<div class="banner">Trang đang ở nền: bot không chạy khi màn hình khóa hoặc đổi app.</div>');
+  if(cfg.mode==="mock")msg.push('<div class="banner">Chế độ giả lập: không có tiền thật, thời gian chạy nhanh 30 lần để thử logic.</div>');
+  $("banner").innerHTML=msg.join("");
+  var lt=lotsFor(true);
+  $("acc").innerHTML=acct?(tile("Số dư",f(acct.balance,2)+" "+(acct.currency||""))+tile("Equity",f(acct.equity,2))+tile("Lãi/lỗ 24 giờ",f(pnl24(),2),cls(pnl24()))+tile("Đang thả nổi",f(floating(),2),cls(floating()))+
+    tile("Bid",f(price&&price.bid,2))+tile("Ask",f(price&&price.ask,2))+tile("Spread",f(price&&price.ask-price.bid,3))+tile("Lot dự kiến",lt?f(lt.vol,2):"—")+tile("Nến đã có",String(bars.length))):'<div class="empty">Chưa có dữ liệu. Vào Cài đặt, nhập thông tin rồi bấm Test kết nối.</div>';
+  drawChart();
+  $("pos").innerHTML=positions.length?'<table><tr><th>ID</th><th>Hướng</th><th>Lot</th><th>Giá vào</th><th>SL</th><th>TP</th><th>Lãi/lỗ</th></tr>'+positions.map(function(p){
+    return '<tr><td>'+esc(p.id)+'</td><td>'+p.side.toUpperCase()+'</td><td>'+p.volume+'</td><td>'+f(p.open,2)+'</td><td>'+f(p.sl,2)+'</td><td>'+f(p.tp,2)+'</td><td class="'+cls(p.profit)+'">'+f(p.profit,2)+'</td></tr>'}).join("")+'</table>':'<div class="empty">Không có lệnh nào đang mở.</div>';
+  var cut=Date.now()-86400000,H=deals.filter(function(d){return d.time>=cut}).sort(function(a,b){return b.time-a.time}).slice(0,20);
+  $("hist").innerHTML=H.length?'<table><tr><th>Giờ</th><th>Hướng</th><th>Lot</th><th>Giá đóng</th><th>Ròng</th></tr>'+H.map(function(h){
+    return '<tr><td>'+new Date(h.time).toLocaleTimeString("en-GB").slice(0,5)+'</td><td>'+h.side.toUpperCase()+'</td><td>'+h.volume+'</td><td>'+f(h.price,2)+'</td><td class="'+cls(h.net)+'">'+f(h.net,2)+'</td></tr>'}).join("")+'</table>':'<div class="empty">Chưa có lệnh đã đóng.</div>';
+}
+
+function showTab(n){[0,1,2].forEach(function(i){$("tb"+i).setAttribute("aria-selected",i===n);$("pg"+i).classList.toggle("on",i===n);});}
+[0,1,2].forEach(function(i){$("tb"+i).addEventListener("click",function(){showTab(i)});});
+
+/* cài đặt */
+Array.prototype.forEach.call(document.querySelectorAll("[data-k]"),function(el){
+  var k=el.getAttribute("data-k");
+  if(el.type==="checkbox")el.checked=!!cfg[k];else el.value=cfg[k]==null?"":cfg[k];
+  el.addEventListener("change",function(){
+    var nv=el.type==="checkbox"?el.checked:el.value;
+    if(el.type==="number")nv=nv===""?"":num(nv);
+    var reconnect=(k==="mode"||k==="token"||k==="accountId"||k==="region"||k==="symbol"||k==="tf");
+    cfg[k]=nv;LS.set("fvr_cfg",cfg);
+    if(reconnect){connected=false;lastTry=0;bars=[];chartN=0;positions=[];deals=[];if(armed){armed=false;LS.set("fvr_armed",false);log("Đổi kết nối nên bot đã dừng.");}}
+    render();});});
+
+$("tpl").addEventListener("change",function(){var v=$("tpl").value;if(v!=="custom"){$("code").value=TPL[v];$("params").value=TPLP[v];}$("codeMsg").textContent="Bấm Lưu và kiểm tra để áp dụng.";});
+$("bSave").onclick=saveLogic;$("bDry").onclick=dryRun;
+$("bStart").onclick=start;$("bStop").onclick=stop;$("bTest").onclick=testConn;
+$("bClose").onclick=function(){if(confirm("Đóng tất cả lệnh đang mở trên "+cfg.symbol+"?"))closeAll().then(render);};
+$("bWipe").onclick=function(){if(confirm("Xóa token, cấu hình và logic đã lưu trên máy này?")){["fvr_cfg","fvr_code","fvr_params","fvr_tpl","fvr_armed"].forEach(LS.del);location.reload();}};
+
+/* khởi động */
+$("code").value=LS.get("fvr_code",TPL.none);$("params").value=LS.get("fvr_params","{}");$("tpl").value=LS.get("fvr_tpl","none");
+try{strategyFn=compile($("code").value);}catch(e){strategyFn=null;}
+initChart();renderLog();render();
+var resume=cfg.autoResume&&LS.get("fvr_armed",false);
+if(resume){log("Trang vừa tải lại. Sẽ tự bật lại bot sau khi kết nối xong.");var t0=setInterval(function(){if(connected){clearInterval(t0);start();}},1000);}
+else if(LS.get("fvr_armed",false)){LS.set("fvr_armed",false);log("Trang vừa tải lại nên bot đang DỪNG. Bấm Start để chạy tiếp (hoặc bật tự bật lại trong Cài đặt).");}
+setInterval(tick,2000);tick();
+window.__fvr={get state(){return {armed:armed,connected:connected,bars:bars.length,positions:positions.length,deals:deals.length,halted:halted}}};
+})();
+</script>
+</body>
+</html>
